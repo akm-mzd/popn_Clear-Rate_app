@@ -507,7 +507,7 @@ function renderSongHistoryBox(id, showAll) {
     const diff = getSongHistoryLatestDiff(id);
     const applyBtn = Object.keys(diff).length ? `<button type="button" class="sh-apply" onclick="applySongHistoryLatest('${jsStringAttr(id)}')">記録を反映</button>` : '';
     const form = songHistoryFormOpen && song
-        ? buildManualHistoryFormHtml(song, { date: localDateKey(Date.now()), from: cur === '未解禁' ? '' : cur, to: cur === '未解禁' ? '' : cur }, 'sh') : '';
+        ? buildManualHistoryFormHtml(song, { date: localDateKey(Date.now()), from: cur === '未解禁' ? '' : cur, to: cur === '未解禁' ? '' : cur, before: true }, 'sh') : '';
     if (list.length === 0) {
         box.innerHTML = `<div class="sh-title">この曲の記録${addBtn}</div>${form}<div class="sh-empty">まだ記録がありません</div>`;
         return;
@@ -680,7 +680,7 @@ function getPeriodChanges(from, to, ids, best) {
     const scoreNow = c => ('ns' in c && c.ns !== null ? c.ns : toScoreNum(scoreRecords[c.id])) || 0;
     const medalUp = changes.filter(c => 'nm' in c && rankOf(c.nm) > rankOf(c.om))
         .sort((a, b) => (lvOf(b) - lvOf(a)) || (rankOf(b.nm) - rankOf(a.nm)) || (scoreNow(b) - scoreNow(a)));
-    const scoreUp = changes.filter(c => 'ns' in c && c.ns !== null && (c.os === null || c.ns > c.os))
+    const scoreUp = changes.filter(c => 'ns' in c && c.ns !== null && (c.os === null ? c.ns > 0 : c.ns > c.os)) // 初めての 0 点（未プレイ）は数えない
         .map(c => ({ ...c, diff: c.os === null ? null : c.ns - c.os })).sort((a, b) => (lvOf(b) - lvOf(a)) || (b.ns - a.ns));
     const badDown = changes.filter(c => 'nb' in c && c.nb !== null && (c.ob === null || c.nb < c.ob))
         .sort((a, b) => (lvOf(b) - lvOf(a)) || (a.nb - b.nb));

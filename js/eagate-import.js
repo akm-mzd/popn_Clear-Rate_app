@@ -320,7 +320,8 @@ function buildEagateChanges(pairs) {
         const newMedal = chart.medal && MEDAL_TYPES[chart.medal].rank > curRank ? chart.medal : null;
 
         const curScoreNum = parseInt(scoreRecords[song.id], 10);
-        const newScore = chart.score !== null && (isNaN(curScoreNum) || chart.score > curScoreNum) ? chart.score : null;
+        // 未プレイの譜面はスコアが 0 で来るので、0 以下はスコアなしとして扱う（0 点の記録・履歴を作らない）
+        const newScore = chart.score !== null && chart.score > 0 && (isNaN(curScoreNum) || chart.score > curScoreNum) ? chart.score : null;
 
         // BAD（ハイスコアのときの数なので、スコアが同じでも変わっていることがある）
         //   超EX でクリアしていない曲は最高到達点BAD（多いときだけ）、それ以外は最小BAD（少ないときだけ）
