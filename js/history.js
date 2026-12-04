@@ -781,19 +781,70 @@ function renderHistoryGapModal() {
 }
 
 // 過去の記録を手で入れる欄（過去の記録が足りない曲：prefix 'hg'／メダルを選ぶ画面の「この曲の記録」：'sh'）
+//   def.before：日付の直前の時点のメダルを「変更前」（と「変更後」の最初）にし、その時点のスコア・BAD も出す。日付を変えたら描き直す
 function buildManualHistoryFormHtml(song, def, prefix) {
     const today = localDateKey(Date.now());
+    let beforeState = null;
+    if (def.before) {
+        beforeState = getSongStateAt(song.id, manualHistoryDateEnd(def.date));
+        def = { ...def, from: beforeState.medal, to: beforeState.medal };
+    }
+    const dateChange = def.before ? ` onchange="updateManualHistoryBefore('${jsStringAttr(song.id)}', '${prefix}')"` : '';
     const options = sel => Object.keys(MEDAL_TYPES).filter(k => k !== '未解禁')
         .map(k => `<option value="${escapeHtml(k)}"${k === sel ? ' selected' : ''}>${escapeHtml(MEDAL_TYPES[k].label)}</option>`).join('');
     return `<div class="hg-form">
-        <label>日付<input type="date" id="${prefix}-date" value="${escapeHtml(def.date)}" max="${today}"></label>
+        <label>日付<input type="date" id="${prefix}-date" value="${escapeHtml(def.date)}" max="${today}"${dateChange}></label>
         <label>変更前のメダル<select id="${prefix}-om">${options(def.from)}</select></label>
         <label>変更後のメダル<select id="${prefix}-nm">${options(def.to)}</select></label>
+        ${beforeState ? `<div class="hg-before" id="${prefix}-before">${manualHistoryBeforeText(beforeState)}</div>` : ''}
         <label>スコア<input type="number" id="${prefix}-score" min="0" max="100000" inputmode="numeric" placeholder="空欄でもよい"></label>
         <label>BAD<input type="number" id="${prefix}-bad" min="0" inputmode="numeric" placeholder="空欄でもよい"></label>
         <label class="hg-apply"><input type="checkbox" id="${prefix}-apply">今のメダル・スコア・BAD もこの記録に変える（この曲の一番新しい記録になるときだけ）</label>
         <button type="button" class="admin-btn admin-btn-main" onclick="addManualHistoryEntry('${jsStringAttr(song.id)}', '${prefix}')">この記録を足す</button>
     </div>`;
+}
+
+// ある時刻の直前のメダル・スコア・BAD：今の記録から、その時刻以降の更新履歴を新しい順に「変更前」へ戻す
+function getSongStateAt(id, t) {
+    let medal = clearRecords[id] || '';
+    let score = toScoreNum(scoreRecords[id]);
+    let bad = toBadNum(getBadRecords()[id]);
+    Object.values(getHistoryRecords())
+        .filter(e => e && e.id === id && typeof e.t === 'number' && e.t >= t)
+        .sort((a, b) => b.t - a.t)
+        .forEach(e => {
+            if ('nm' in e) medal = e.om || '';
+            if ('ns' in e) score = toScoreNum(e.os);
+            if ('nb' in e) bad = toBadNum(e.ob);
+        });
+    return { medal: medal === '未解禁' ? '' : medal, score, bad };
+}
+
+// 日付の欄の日の終わり（今日なら今）。足す記録はその日の今ある履歴の後に入るので、その日の更新も含めた値を出す
+function manualHistoryDateEnd(dateText) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || '');
+    if (!m) return Date.now() + 1;
+    const end = new Date(+m[1], +m[2] - 1, +m[3] + 1).getTime();
+    return Math.min(end, Date.now() + 1);
+}
+
+function manualHistoryBeforeText(st) {
+    const sc = st.score === null ? 'なし' : st.score.toLocaleString('ja-JP');
+    const bd = st.bad === null ? 'なし' : String(st.bad);
+    return `この日の前：スコア ${escapeHtml(sc)} / BAD ${escapeHtml(bd)}`;
+}
+
+// 日付を変えたら、変更前のメダルとその時点のスコア・BAD を直す
+function updateManualHistoryBefore(id, prefix) {
+    const date = document.getElementById(prefix + '-date');
+    if (!date) return;
+    const st = getSongStateAt(id, manualHistoryDateEnd(date.value));
+    const om = document.getElementById(prefix + '-om');
+    const nm = document.getElementById(prefix + '-nm');
+    if (om) om.value = st.medal;
+    if (nm) nm.value = st.medal;
+    const box = document.getElementById(prefix + '-before');
+    if (box) box.innerHTML = manualHistoryBeforeText(st);
 }
 
 // 手で入れた過去の記録を、更新履歴に1件足す（今ある履歴は変えない。今のメダル・スコア・BAD は「今の記録も変える」を選んだときだけ変える）
