@@ -805,17 +805,26 @@ function buildManualHistoryFormHtml(song, def, prefix) {
 }
 
 // ある時刻の直前のメダル・スコア・BAD：今の記録から、その時刻以降の更新履歴を新しい順に「変更前」へ戻す
-function getSongStateAt(id, t) {
+//   skipKey：数えない記録（編集している記録そのもの。日付を動かしたときも、その記録の変更を外した値を出す）
+//     今の記録はその記録の変更も含むので、その記録と t の早い方まで戻してから、その記録を外して t の前まで進め直す
+function getSongStateAt(id, t, skipKey) {
     let medal = clearRecords[id] || '';
     let score = toScoreNum(scoreRecords[id]);
     let bad = toBadNum(getBadRecords()[id]);
-    Object.values(getHistoryRecords())
-        .filter(e => e && e.id === id && typeof e.t === 'number' && e.t >= t)
-        .sort((a, b) => b.t - a.t)
+    const all = Object.entries(getHistoryRecords()).filter(([, e]) => e && e.id === id && typeof e.t === 'number');
+    const skip = skipKey ? all.find(([k]) => k === skipKey) : null;
+    const from = skip ? Math.min(t, skip[1].t) : t;
+    all.filter(([, e]) => e.t >= from).map(([, e]) => e).sort((a, b) => b.t - a.t)
         .forEach(e => {
             if ('nm' in e) medal = e.om || '';
             if ('ns' in e) score = toScoreNum(e.os);
             if ('nb' in e) bad = toBadNum(e.ob);
+        });
+    all.filter(([k, e]) => k !== skipKey && e.t >= from && e.t < t).map(([, e]) => e).sort((a, b) => a.t - b.t)
+        .forEach(e => {
+            if ('nm' in e) medal = e.nm || '';
+            if ('ns' in e) score = toScoreNum(e.ns);
+            if ('nb' in e) bad = toBadNum(e.nb);
         });
     return { medal: medal === '未解禁' ? '' : medal, score, bad };
 }
@@ -930,20 +939,67 @@ function openHistoryEdit(key) {
     document.getElementById('history-edit-body').innerHTML = `
         <div class="he-song"><span class="level-badge">${escapeHtml(e.lv)}</span> ${escapeHtml(e.ti)}<span class="he-time">${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</span></div>
         <div class="hg-form">
-            <label style="grid-column: 1 / -1;">日付<input type="date" id="he-date" value="${localDateKey(e.t)}" max="${localDateKey(Date.now())}"></label>
+            <label style="grid-column: 1 / -1;">日付<input type="date" id="he-date" value="${localDateKey(e.t)}" max="${localDateKey(Date.now())}" onchange="updateHistoryEditBefore()"></label>
+            <div class="hg-before he-before-row"><span id="he-before"></span><button type="button" class="he-before-btn" onclick="applyHistoryEditBefore()">変更前を直前の値にする</button></div>
             <label>変更前のメダル<select id="he-om">${options(e.om)}</select></label>
-            <label>変更後のメダル<select id="he-nm">${options(e.nm)}</select></label>
+            <label>変更後のメダル<select id="he-nm" onchange="fillHistoryEditBefore('m')">${options(e.nm)}</select></label>
             <label>変更前のスコア<input type="number" id="he-os" min="0" max="100000" inputmode="numeric" value="${num(e.os)}" placeholder="なし"></label>
-            <label>変更後のスコア<input type="number" id="he-ns" min="0" max="100000" inputmode="numeric" value="${num(e.ns)}" placeholder="なし"></label>
+            <label>変更後のスコア<input type="number" id="he-ns" min="0" max="100000" inputmode="numeric" value="${num(e.ns)}" placeholder="なし" oninput="fillHistoryEditBefore('s')"></label>
             <label>変更前の BAD<input type="number" id="he-ob" min="0" inputmode="numeric" value="${num(e.ob)}" placeholder="なし"></label>
-            <label>変更後の BAD<input type="number" id="he-nb" min="0" inputmode="numeric" value="${num(e.nb)}" placeholder="なし"></label>
+            <label>変更後の BAD<input type="number" id="he-nb" min="0" inputmode="numeric" value="${num(e.nb)}" placeholder="なし" oninput="fillHistoryEditBefore('b')"></label>
         </div>
         <div class="hi-note">今のメダル・スコア・BAD は変わりません（合わせたいときは「この曲の記録」の「記録を反映」）。</div>`;
+    historyEditBefore = getSongStateAt(e.id, e.t, key);
+    renderHistoryEditBefore();
     document.getElementById('history-edit-modal').style.display = 'flex';
+}
+
+// 編集している記録の直前のメダル・スコア・BAD（開いたとき・日付を変えたときに取っておく）
+let historyEditBefore = null;
+
+function renderHistoryEditBefore() {
+    const box = document.getElementById('he-before');
+    const st = historyEditBefore;
+    if (!box || !st) return;
+    box.innerHTML = `この記録の前：${historyMedalHtml(st.medal)} / スコア ${escapeHtml(st.score === null ? 'なし' : st.score.toLocaleString('ja-JP'))} / BAD ${escapeHtml(st.bad === null ? 'なし' : String(st.bad))}`;
+}
+
+// 日付を変えたら、その日の同じ時刻の直前の値にし、使っている欄の変更前も直す
+function updateHistoryEditBefore() {
+    const e = getHistoryRecords()[historyEditKey];
+    if (!e) return;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(document.getElementById('he-date').value || '');
+    if (!m) return;
+    const old = new Date(e.t);
+    const t = Math.min(new Date(+m[1], +m[2] - 1, +m[3], old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds()).getTime(), Date.now());
+    historyEditBefore = getSongStateAt(e.id, t, historyEditKey);
+    renderHistoryEditBefore();
+    applyHistoryEditBefore();
+}
+
+// 使っている欄（変更後が入っている欄）の変更前を、直前の値にする
+function applyHistoryEditBefore() {
+    ['m', 's', 'b'].forEach(k => fillHistoryEditBefore(k, true));
+}
+
+// 変更後を入れたとき、変更前が空なら直前の値を入れる（force：空でなくても入れる）
+function fillHistoryEditBefore(kind, force) {
+    const st = historyEditBefore;
+    if (!st) return;
+    const el = id => document.getElementById(id);
+    if (kind === 'm') {
+        if (el('he-nm').value === HISTORY_EDIT_NONE) return;
+        if (force || el('he-om').value === HISTORY_EDIT_NONE) el('he-om').value = st.medal;
+    } else {
+        const [b, a, v] = kind === 's' ? ['he-os', 'he-ns', st.score] : ['he-ob', 'he-nb', st.bad];
+        if (el(a).value === '') return;
+        if (force || el(b).value === '') el(b).value = v === null ? '' : String(v);
+    }
 }
 
 function closeHistoryEdit() {
     historyEditKey = null;
+    historyEditBefore = null;
     document.getElementById('history-edit-modal').style.display = 'none';
 }
 

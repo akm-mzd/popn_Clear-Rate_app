@@ -530,6 +530,9 @@ button.hg-head > img { width: 96px; height: 24px; object-fit: cover; border-radi
 .hg-form label.hg-apply { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 6px; color: #333; }
 .hg-form label.hg-apply input { width: auto; flex-shrink: 0; margin: 0; }
 .hg-form .hg-before { grid-column: 1 / -1; font-size: 12px; color: #777; }
+.hg-form .he-before-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hg-form .he-before-row .history-medal, .hg-form .he-before-row img { vertical-align: middle; }
+.he-before-btn { margin-left: auto; padding: 3px 8px; border: 1px solid #c2185b; border-radius: 6px; background: #fff; color: #c2185b; font-size: 12px; font-family: inherit; cursor: pointer; }
 .sh-title { display: flex; align-items: center; }
 button.sh-add { width: auto; margin: 0 0 0 auto; padding: 3px 10px; border: 1px solid #c2185b; border-radius: 12px; background: #fff; color: #c2185b; font-size: 12px; font-weight: bold; font-family: inherit; cursor: pointer; }
 .song-history-box .hg-form { margin: 4px 0 8px; padding: 8px; border-radius: 8px; background: #fdf3f7; }
