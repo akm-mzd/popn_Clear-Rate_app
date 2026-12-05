@@ -377,6 +377,54 @@ function buildDiffTableRoot(targetSongs, levelText) {
     return root;
 }
 
+// ==========================================
+// ★ バージョン別画像（行がバージョン。古いバージョンが上、家庭用は1行にまとめて一番下）
+// ==========================================
+function buildVersionGroups(targetSongs) {
+    const map = new Map();
+    targetSongs.forEach(song => {
+        const raw = String(song.version || '').trim();
+        const val = getVersionSortValue(raw);
+        let key, label, order;
+        if (val === VERSION_ORDER_EMPTY) { key = '_none'; label = '不明'; order = VERSION_ORDER_EMPTY; }
+        else if (val >= VERSION_ORDER_CS) { key = '_cs'; label = '家庭用'; order = VERSION_ORDER_CS; }
+        else { key = raw.toLowerCase(); label = raw; order = val; }
+        if (!map.has(key)) map.set(key, { key, label, order, songs: [] });
+        map.get(key).songs.push(song);
+    });
+    const groups = [...map.values()].sort((a, b) => (a.order - b.order) || a.key.localeCompare(b.key));
+    groups.forEach(g => g.songs.sort((a, b) => (getDiffSortValue(b) - getDiffSortValue(a)) || String(a.title).localeCompare(String(b.title), 'ja')));
+    return groups;
+}
+
+function buildVersionTableRoot(targetSongs, levelText) {
+    const COLS = 5;
+    const root = createExportRoot();
+    const color = EXPORT_LEVEL_COLORS[String(levelText)] || EXPORT_ACCENT;
+    let html = buildExportHeader(levelText, "pop'n music バージョン別", color);
+    html += buildMedalSummaryHtml(targetSongs);
+    html += `<div style="display: flex; flex-direction: column; gap: 8px;">`;
+    buildVersionGroups(targetSongs).forEach(g => {
+        const cleared = g.songs.filter(s => (MEDAL_TYPES[clearRecords[s.id] || ''] || {}).isNormalClear).length;
+        const nameSize = g.label.length > 3 ? 12 : (g.label.length > 2 ? 14 : 17);
+        html += `<div style="display: flex; gap: 10px; align-items: stretch;">
+            <div style="width: 58px; min-height: 42px; flex-shrink: 0; background: ${color}; color: #fff; font-weight: bold; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 2px; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,0.25);">
+                <div style="font-size: ${nameSize}px; line-height: 1.1; word-break: break-all;">${escapeHtml(g.label)}</div>
+                <div style="font-size: 10px; line-height: 1; margin-top: 4px; font-weight: normal;">${cleared}/${g.songs.length}</div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(${COLS}, 216px); gap: 8px 12px; align-content: center;">`;
+        orderForDirection(g.songs, COLS, getGridDirection('grid'), getGridVertical('grid')).forEach(song => {
+            html += `<div style="display: flex; align-items: center; gap: 6px;">
+                ${buildMedalBoxHtml(clearRecords[song.id] || '')}${buildBannerBoxHtml(song, 168, 42)}
+            </div>`;
+        });
+        html += `</div></div>`;
+    });
+    html += `</div>`;
+    root.innerHTML = html;
+    return root;
+}
+
 // 「難易度順画像」ボタン
 //   PC版   ：作成するレベルを選ぶ画面を開く（選んだレベルごとに1枚ずつ保存）
 //   スマホ版：いま表に表示している曲で1枚作る
@@ -653,7 +701,14 @@ function closeBatchImageModal(keepExporting) {
 }
 
 // ---------- PC版：複数レベルをまとめて作成 ----------
-function openDiffLevelModal() {
+//   kind：'diff' 難易度順画像（PC だけ）／ 'version' バージョン別画像（PC もスマホも）
+let diffLevelModalKind = 'diff';
+const DIFF_LEVEL_KIND_LABELS = { diff: '難易度順画像', version: 'バージョン別画像' };
+
+function openDiffLevelModal(kind) {
+    diffLevelModalKind = kind === 'version' ? 'version' : 'diff';
+    const title = document.getElementById('diff-level-title');
+    if (title) title.textContent = `${DIFF_LEVEL_KIND_LABELS[diffLevelModalKind]}を作るレベル`;
     toggleMenu(false);
     const container = document.getElementById('diff-level-checkboxes');
     container.innerHTML = '';
@@ -688,31 +743,43 @@ async function generateDiffTableImagesForSelectedLevels() {
     }
     closeDiffLevelModal();
 
-    const btn = document.getElementById('btn-diff-image');
+    const kind = diffLevelModalKind;
+    const kindLabel = DIFF_LEVEL_KIND_LABELS[kind];
+    const btn = document.getElementById(kind === 'version' ? 'btn-version-image' : 'btn-diff-image');
     const originalText = await prepareExport(btn);
     if (originalText === null) return;
 
+    // スマホは一覧の画面に並べる（長押しで保存・まとめて共有）。PC はレベルごとにダウンロード
+    const mobile = isMobileDevice();
+    const results = [];
     let savedCount = 0;
     try {
         for (let i = 0; i < levels.length; i++) {
             const lv = levels[i];
             const lvSongs = songs.filter(s => s.level === lv);
             if (lvSongs.length === 0) continue;
-            showLoading(true, `難易度順画像を作成中... (${i + 1}/${levels.length}) Lv${lv}`);
-            const blobUrl = await renderExportToBlobUrl(buildDiffTableRoot(lvSongs, lv));
-            downloadBlobUrl(blobUrl, `popn_difftable_${currentUser}_Lv${lv}_${exportDateStr()}.png`);
+            showLoading(true, `${kindLabel}を作成中... (${i + 1}/${levels.length}) Lv${lv}`);
+            const root = kind === 'version' ? buildVersionTableRoot(lvSongs, lv) : buildDiffTableRoot(lvSongs, lv);
+            const blobUrl = await renderExportToBlobUrl(root);
+            const filename = `popn_${kind === 'version' ? 'version' : 'difftable'}_${currentUser}_Lv${lv}_${exportDateStr()}.png`;
+            if (mobile) {
+                results.push({ url: blobUrl, filename, label: `${kindLabel} Lv${lv}` });
+            } else {
+                downloadBlobUrl(blobUrl, filename);
+                // 連続ダウンロードがブラウザに止められにくいよう、少し間を空ける
+                if (i < levels.length - 1) await new Promise(res => setTimeout(res, 400));
+            }
             savedCount++;
-            // 連続ダウンロードがブラウザに止められにくいよう、少し間を空ける
-            if (i < levels.length - 1) await new Promise(res => setTimeout(res, 400));
         }
     } catch (e) {
-        alert(`画像の生成に失敗しました。（${savedCount}枚は保存済み）`);
+        alert(`画像の生成に失敗しました。（${savedCount}枚は作成済み）`);
         console.error(e);
     } finally {
         showLoading(false);
         btn.textContent = originalText;
-        endImageExport();
     }
+    if (mobile && results.length > 0) openBatchImageModal(results);
+    else endImageExport();
 }
 
 // ==========================================

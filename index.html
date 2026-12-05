@@ -6,9 +6,9 @@
     <title>Pop’n Clear Rate app</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-    <link rel="stylesheet" href="style.css?v=3.51.2.0">
-    <link rel="stylesheet" href="css/new-ui.css?v=3.51.2.0">
-    <link rel="stylesheet" href="css/parts.css?v=3.51.2.0">
+    <link rel="stylesheet" href="style.css?v=3.52.0.0">
+    <link rel="stylesheet" href="css/new-ui.css?v=3.52.0.0">
+    <link rel="stylesheet" href="css/parts.css?v=3.52.0.0">
 </head>
 <body>
     <!-- 新しいデザイン（ver 3）の上部バーとナビ。以前の見た目では隠れる（js/ui-new.js） -->
@@ -402,6 +402,7 @@
                     <button id="btn-batch-image" onclick="generateBatchImages()" class="btn-image btn-image-batch" title="前回まとめて作ったときから更新があったもの（難易度順画像・ポックラ画像・全体統計画像）だけを作ります">まとめて生成</button>
                     <button id="btn-overview-image" onclick="generateOverviewImage()" class="btn-image">全体統計画像</button>
                     <button id="btn-diff-image" onclick="generateDiffTableImage()" class="btn-image">難易度順画像</button>
+                    <button id="btn-version-image" onclick="openDiffLevelModal('version')" class="btn-image">バージョン別画像</button>
                     <button onclick="exportAsImage(event)" class="btn-image">表示曲画像</button>
                     <button type="button" onclick="toggleMenu(false); openDailySummary(false)" class="btn-image">今日のまとめ</button>
                     <button id="btn-pokkura-image" onclick="generatePokkuraImage()" class="btn-image" style="display: none;">ポックラ画像</button>
@@ -513,7 +514,7 @@
     <!-- 難易度順画像：作成するレベルを選ぶ（PC版） -->
     <div id="diff-level-modal" class="modal-overlay" data-close="closeDiffLevelModal" style="display: none;">
         <div class="modal-content" style="max-width: 460px;">
-            <h3>難易度順画像を作るレベル</h3>
+            <h3 id="diff-level-title">難易度順画像を作るレベル</h3>
             <div style="font-size: 0.85em; color: #666; margin-bottom: 10px;">選んだレベルごとに1枚ずつ画像を保存します（各レベルの全曲が対象）。</div>
             <div id="diff-level-checkboxes" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;"></div>
             <div style="display: flex; gap: 8px; margin-bottom: 15px;">
@@ -909,32 +910,32 @@
     <button id="back-to-top" onclick="scrollToTop()" title="トップに戻る">↑</button>
 
     <!-- 読み込み順に意味があります（config が最初、app が最後） -->
-    <script src="js/config.js?v=3.51.2.0"></script>
-    <script src="js/utils.js?v=3.51.2.0"></script>
-    <script src="js/cloud.js?v=3.51.2.0"></script>
-    <script src="js/users.js?v=3.51.2.0"></script>
-    <script src="js/knock-data.js?v=3.51.2.0"></script>
-    <script src="js/filters.js?v=3.51.2.0"></script>
-    <script src="js/table.js?v=3.51.2.0"></script>
-    <script src="js/stats-sheet.js?v=3.51.2.0"></script>
-    <script src="js/views.js?v=3.51.2.0"></script>
-    <script src="js/pokkura.js?v=3.51.2.0"></script>
-    <script src="js/knock.js?v=3.51.2.0"></script>
-    <script src="js/modals.js?v=3.51.2.0"></script>
-    <script src="js/memo.js?v=3.51.2.0"></script>
-    <script src="js/history.js?v=3.51.2.0"></script>
-    <script src="js/growth.js?v=3.51.2.0"></script>
-    <script src="js/goals.js?v=3.51.2.0"></script>
-    <script src="js/next.js?v=3.51.2.0"></script>
-    <script src="js/admin.js?v=3.51.2.0"></script>
-    <script src="js/backup.js?v=3.51.2.0"></script>
-    <script src="js/image-export.js?v=3.51.2.0"></script>
-    <script src="js/eagate-import.js?v=3.51.2.0"></script>
-    <script src="js/wiki-import.js?v=3.51.2.0"></script>
-    <script src="js/fc-import.js?v=3.51.2.0"></script>
-    <script src="js/menu.js?v=3.51.2.0"></script>
-    <script src="js/ui-new.js?v=3.51.2.0"></script>
-    <script src="js/app.js?v=3.51.2.0"></script>
+    <script src="js/config.js?v=3.52.0.0"></script>
+    <script src="js/utils.js?v=3.52.0.0"></script>
+    <script src="js/cloud.js?v=3.52.0.0"></script>
+    <script src="js/users.js?v=3.52.0.0"></script>
+    <script src="js/knock-data.js?v=3.52.0.0"></script>
+    <script src="js/filters.js?v=3.52.0.0"></script>
+    <script src="js/table.js?v=3.52.0.0"></script>
+    <script src="js/stats-sheet.js?v=3.52.0.0"></script>
+    <script src="js/views.js?v=3.52.0.0"></script>
+    <script src="js/pokkura.js?v=3.52.0.0"></script>
+    <script src="js/knock.js?v=3.52.0.0"></script>
+    <script src="js/modals.js?v=3.52.0.0"></script>
+    <script src="js/memo.js?v=3.52.0.0"></script>
+    <script src="js/history.js?v=3.52.0.0"></script>
+    <script src="js/growth.js?v=3.52.0.0"></script>
+    <script src="js/goals.js?v=3.52.0.0"></script>
+    <script src="js/next.js?v=3.52.0.0"></script>
+    <script src="js/admin.js?v=3.52.0.0"></script>
+    <script src="js/backup.js?v=3.52.0.0"></script>
+    <script src="js/image-export.js?v=3.52.0.0"></script>
+    <script src="js/eagate-import.js?v=3.52.0.0"></script>
+    <script src="js/wiki-import.js?v=3.52.0.0"></script>
+    <script src="js/fc-import.js?v=3.52.0.0"></script>
+    <script src="js/menu.js?v=3.52.0.0"></script>
+    <script src="js/ui-new.js?v=3.52.0.0"></script>
+    <script src="js/app.js?v=3.52.0.0"></script>
 
 </body>
 </html>
