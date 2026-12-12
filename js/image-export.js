@@ -581,8 +581,11 @@ function planBatchImages() {
     entries.forEach(e => {
         const song = songs.find(s => s.id === e.id);
         const lv = song ? song.level : e.lv;
-        if (lv) levelSet.add(String(lv));
-        if ('nm' in e && e.om !== e.nm) medalChanged = true;
+        // 難易度順画像に出るのはメダルだけなので、メダルが変わったレベルだけ作る
+        if ('nm' in e && e.om !== e.nm) {
+            medalChanged = true;
+            if (lv) levelSet.add(String(lv));
+        }
         if (song && getPokkuraGroup(song, newVersionValue)) pokkuraSongUpdated = true;
     });
     const levels = getSortedLevels().filter(lv => levelSet.has(lv) && songs.some(s => s.level === lv));
